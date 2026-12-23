@@ -9,6 +9,7 @@ env:
   PLUS_STORE_GATE: 'false'
 jobs:
   apk:
+    if: "!contains(github.event.head_commit.message, '[checks only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:

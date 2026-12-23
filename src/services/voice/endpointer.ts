@@ -47,7 +47,10 @@ export class Endpointer {
     return Math.round(this.voicedBytes / BYTES_PER_MS);
   }
 
-  push(chunk: Uint8Array, hangMs = VOICE_ENDPOINT_HANG_MS): 'none' | 'endpoint' {
+  push(
+    chunk: Uint8Array,
+    hangMs = VOICE_ENDPOINT_HANG_MS,
+  ): 'none' | 'endpoint' {
     this.chunks.push(chunk);
     this.bytes += chunk.length;
     if (isVoiced(chunk)) {

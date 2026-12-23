@@ -192,7 +192,11 @@ describe('VoiceModeStore', () => {
     expect(makePersistable).toHaveBeenCalledWith(
       e2e,
       expect.objectContaining({
-        properties: ['userVoiceModeOverride', 'endOfSpeechDelayMs', 'unlockOverride'],
+        properties: [
+          'userVoiceModeOverride',
+          'endOfSpeechDelayMs',
+          'unlockOverride',
+        ],
       }),
     );
   });
