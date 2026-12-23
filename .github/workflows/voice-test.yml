@@ -1,0 +1,83 @@
+name: PocketPal Test
+on:
+  push:
+    branches: [agent/end-of-speech-delay]
+permissions:
+  contents: read
+env:
+  RNLLAMA_SKIP_POSTINSTALL: '1'
+  PLUS_STORE_GATE: 'false'
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+      - uses: ./.github/actions/setup-hexagon-sdk
+      - name: Configure side-by-side offline release
+        run: |
+          echo "ORG_GRADLE_PROJECT_rnllamaVariants=$(node scripts/verify-android-payload.js --print-variants)" >> "$GITHUB_ENV"
+          sed -i 's/>PocketPal</>PocketPal Test</' android/app/src/main/res/values/strings.xml
+          sed -i 's/android:scheme="pocketpal"/android:scheme="pocketpaltest"/' android/app/src/main/AndroidManifest.xml
+          printf '%s\n' APP_URL=pocketpaltest://app ENABLE_PALSHUB_INTEGRATION=false ENABLE_AUTHENTICATION=false ENABLE_OFFLINE_MODE=true > .env
+      - name: Assemble standalone APK with a one-time test key
+        working-directory: android
+        run: |
+          export APP_RELEASE_STORE_PASSWORD=$(openssl rand -hex 32)
+          export APP_RELEASE_KEY_PASSWORD="$APP_RELEASE_STORE_PASSWORD"
+          echo "::add-mask::$APP_RELEASE_STORE_PASSWORD"
+          keytool -genkeypair -keystore app/pocketpal-release-key.keystore -alias pocketpal_key_alias -storepass:env APP_RELEASE_STORE_PASSWORD -keypass:env APP_RELEASE_KEY_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=PocketPal Test"
+          ./gradlew :app:assembleProdRelease -PvoiceTest=true --max-workers=3 --no-daemon
+      - name: Verify package, signature, native acceleration and free voice
+        run: |
+          cp android/app/build/outputs/apk/prod/release/app-prod-release.apk PocketPal-Test.apk
+          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1):$PATH"
+          apksigner verify --verbose --print-certs PocketPal-Test.apk | tee signature.txt
+          grep -F 'CN=PocketPal Test' signature.txt
+          aapt dump badging PocketPal-Test.apk > badging.txt
+          grep -F "package: name='com.pocketpalai.voicetest'" badging.txt
+          grep -F "application-label:'PocketPal Test'" badging.txt
+          node scripts/verify-android-payload.js --apk PocketPal-Test.apk --report payload-report.txt
+          scripts/verify-plus-gate.sh PocketPal-Test.apk --ungated
+          sha256sum PocketPal-Test.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketPal-Test
+          path: |
+            PocketPal-Test.apk
+            SHA256SUMS
+            signature.txt
+            payload-report.txt
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: node scripts/validate-l10n.js
+      - run: yarn lint
+        if: always()
+      - run: yarn typecheck
+        if: always()
+      - run: yarn test --maxWorkers=2 --silent
+        if: always()
