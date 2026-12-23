@@ -1672,6 +1672,15 @@ describe('SettingsScreen', () => {
       });
     });
 
+    it('updates the hands-free delay in seconds immediately', () => {
+      voiceModeStore.setUserVoiceModeOverride(true);
+      const {getByTestId} = renderSettings();
+      const slider = getByTestId('voice-delay-slider');
+      expect(slider.props.value).toBe(0.6);
+      fireEvent(slider, 'valueChange', 2);
+      expect(voiceModeStore.endOfSpeechDelayMs).toBe(2000);
+    });
+
     it('shows the device gate, with no helper, on a capable phone', () => {
       runInAction(() => {
         modelStore.deviceTier = 'high';

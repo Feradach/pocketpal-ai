@@ -1703,6 +1703,9 @@
   },
   "voiceMode": {
     "settingTitle": "Hands-free voice",
+    "delayTitle": "End-of-speech delay",
+    "delayDescription": "How long PocketPal waits after you stop speaking before generating a response.",
+    "delayUnit": " s",
     "settingDescription": "Talk with the model in chat and hear its replies.",
     "unsupportedDeviceHelper": "May be slow on this phone.",
     "startingTitle": "Starting",

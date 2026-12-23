@@ -535,7 +535,12 @@ class VoiceModeController {
         }
         this.clearMicWatchdog();
         this.micRetried = false;
-        if (this.endpointer.push(toByteArray(chunk)) === 'endpoint') {
+        if (
+          this.endpointer.push(
+            toByteArray(chunk),
+            voiceModeStore.endOfSpeechDelayMs,
+          ) === 'endpoint'
+        ) {
           this.endUtterance(session, 'auto');
         }
       });

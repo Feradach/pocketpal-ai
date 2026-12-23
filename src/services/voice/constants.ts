@@ -30,6 +30,7 @@ export const VOICE_FIRST_CHUNK_MAX_WORDS: Readonly<Record<Tier, number>> = {
 
 /** Silence after speech that ends an utterance (ms). */
 export const VOICE_ENDPOINT_HANG_MS = 600;
+export const END_OF_SPEECH_SECONDS = {min: 0.5, max: 5, step: 0.1} as const;
 
 /**
  * Wait after stopping the mic before starting it again (ms): three 50 ms

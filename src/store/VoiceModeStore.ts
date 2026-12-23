@@ -6,6 +6,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {isPlusUnlocked, openPlus} from '../services/plus/gate';
 import {VoiceEntitlement, voiceModeDeviceSupported} from '../services/voice';
+import {
+  END_OF_SPEECH_SECONDS,
+  VOICE_ENDPOINT_HANG_MS,
+} from '../services/voice/constants';
 
 import {modelStore} from './ModelStore';
 
@@ -36,13 +40,23 @@ export class VoiceModeStore {
   /** The Settings switch; null follows the device gate. */
   userVoiceModeOverride: boolean | null = null;
 
+  endOfSpeechDelayMs = VOICE_ENDPOINT_HANG_MS;
+
+  setEndOfSpeechDelay(seconds: number): void {
+    const {min, max} = END_OF_SPEECH_SECONDS;
+    if (Number.isFinite(seconds)) {
+      const bounded = Math.min(max, Math.max(min, seconds));
+      this.endOfSpeechDelayMs = Math.round(bounded * 10) * 100;
+    }
+  }
+
   constructor() {
     makeAutoObservable(this, {}, {autoBind: true});
     makePersistable(this, {
       name: 'VoiceModeStore',
       properties: __E2E__
-        ? ['userVoiceModeOverride', 'unlockOverride']
-        : ['userVoiceModeOverride'],
+        ? ['userVoiceModeOverride', 'endOfSpeechDelayMs', 'unlockOverride']
+        : ['userVoiceModeOverride', 'endOfSpeechDelayMs'],
       storage: AsyncStorage,
     });
   }

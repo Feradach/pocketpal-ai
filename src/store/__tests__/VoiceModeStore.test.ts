@@ -163,13 +163,28 @@ describe('VoiceModeStore', () => {
     );
   });
 
+  it('defaults to 600 ms and bounds the delay to tenths of a second', () => {
+    const store = new VoiceModeStore();
+    expect(store.endOfSpeechDelayMs).toBe(600);
+    store.setEndOfSpeechDelay(0);
+    expect(store.endOfSpeechDelayMs).toBe(500);
+    store.setEndOfSpeechDelay(10);
+    expect(store.endOfSpeechDelayMs).toBe(5000);
+    store.setEndOfSpeechDelay(1.99);
+    store.setEndOfSpeechDelay(NaN);
+    store.setEndOfSpeechDelay(Infinity);
+    expect(store.endOfSpeechDelayMs).toBe(2000);
+  });
+
   it('persists the Settings override, and the unlock override only in E2E builds', () => {
     (global as any).__DEV__ = true;
     (global as any).__E2E__ = false;
     const dev = new VoiceModeStore();
     expect(makePersistable).toHaveBeenCalledWith(
       dev,
-      expect.objectContaining({properties: ['userVoiceModeOverride']}),
+      expect.objectContaining({
+        properties: ['userVoiceModeOverride', 'endOfSpeechDelayMs'],
+      }),
     );
 
     (global as any).__E2E__ = true;
@@ -177,7 +192,7 @@ describe('VoiceModeStore', () => {
     expect(makePersistable).toHaveBeenCalledWith(
       e2e,
       expect.objectContaining({
-        properties: ['userVoiceModeOverride', 'unlockOverride'],
+        properties: ['userVoiceModeOverride', 'endOfSpeechDelayMs', 'unlockOverride'],
       }),
     );
   });

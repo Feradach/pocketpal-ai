@@ -28,6 +28,12 @@ class MockVoiceModeStore {
   unlockOverride: boolean | null = null;
   userVoiceModeOverride: boolean | null = null;
 
+  endOfSpeechDelayMs = 600;
+
+  setEndOfSpeechDelay(seconds: number) {
+    this.endOfSpeechDelayMs = Math.round(seconds * 1000);
+  }
+
   setPhase: jest.Mock;
   setMicMuted: jest.Mock;
   setLastError: jest.Mock;
@@ -111,6 +117,7 @@ class MockVoiceModeStore {
       this.lastError = null;
       this.unlockOverride = null;
       this.userVoiceModeOverride = null;
+      this.endOfSpeechDelayMs = 600;
     });
   }
 }

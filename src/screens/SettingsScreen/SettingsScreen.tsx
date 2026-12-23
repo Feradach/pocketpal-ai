@@ -54,6 +54,8 @@ import {PurchasesCard} from './PurchasesCard';
 import {useTheme} from '../../hooks';
 
 import {createStyles} from './styles';
+import {END_OF_SPEECH_SECONDS} from '../../services/voice/constants';
+
 import {CacheTypeMenuRow} from './CacheTypeMenuRow';
 import {useMenuAnchor} from './useMenuAnchor';
 
@@ -76,7 +78,6 @@ import {
   ASR_TIER_ORDER,
   type AsrTier,
 } from '../../services/asr';
-
 import {CacheType, ModelType} from '../../utils/types';
 import {
   L10nContext,
@@ -1217,6 +1218,24 @@ export const SettingsScreen: React.FC = observer(() => {
                     }
                   />
                 </View>
+
+                {voiceModeStore.supported && (
+                  <InputSlider
+                    testID="voice-delay-slider"
+                    label={l10n.voiceMode.delayTitle}
+                    accessibilityLabel={l10n.voiceMode.delayTitle}
+                    description={l10n.voiceMode.delayDescription}
+                    value={voiceModeStore.endOfSpeechDelayMs / 1000}
+                    onValueChange={seconds =>
+                      voiceModeStore.setEndOfSpeechDelay(seconds)
+                    }
+                    {...END_OF_SPEECH_SECONDS}
+                    precision={1}
+                    debounceMs={0}
+                    showRangeLabel
+                    unit={l10n.voiceMode.delayUnit}
+                  />
+                )}
 
                 {(asrStore.asrAvailable || voiceModeStore.supported) && (
                   <>

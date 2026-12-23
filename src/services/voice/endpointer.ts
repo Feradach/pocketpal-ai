@@ -27,7 +27,7 @@ const isVoiced = (chunk: Uint8Array): boolean => {
 
 /**
  * Finds the end of one spoken utterance in a live 16-bit PCM stream: a
- * pause of `VOICE_ENDPOINT_HANG_MS` after at least `ASR_MIN_SPEECH_MS` of
+ * configurable pause after at least `ASR_MIN_SPEECH_MS` of
  * voiced audio, or `ASR_MAX_SEGMENT_MS` of audio. Silence before speech is
  * trimmed to a short lead-in; voiced blips too short to be speech are
  * dropped once the silence after them reaches the hang.
@@ -47,7 +47,7 @@ export class Endpointer {
     return Math.round(this.voicedBytes / BYTES_PER_MS);
   }
 
-  push(chunk: Uint8Array): 'none' | 'endpoint' {
+  push(chunk: Uint8Array, hangMs = VOICE_ENDPOINT_HANG_MS): 'none' | 'endpoint' {
     this.chunks.push(chunk);
     this.bytes += chunk.length;
     if (isVoiced(chunk)) {
@@ -64,7 +64,7 @@ export class Endpointer {
       this.trimLeadIn();
       return 'none';
     }
-    const paused = this.silentBytes >= VOICE_ENDPOINT_HANG_MS * BYTES_PER_MS;
+    const paused = this.silentBytes >= hangMs * BYTES_PER_MS;
     if (paused && !this.hasSpeech) {
       vtrace('vad.drop', {voicedMs: this.voicedMs});
       this.voicedBytes = 0;

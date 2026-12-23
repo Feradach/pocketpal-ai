@@ -1290,6 +1290,19 @@ describe('useVoiceMode', () => {
   });
 
   describe('a turn', () => {
+    it('uses the current delay and restarts it after speech resumes', async () => {
+      const {enter, engine} = renderVoiceMode();
+      await enter();
+      voiceModeStore.setEndOfSpeechDelay(2);
+      speak(500);
+      speak(1000, SILENT);
+      speak(500);
+      speak(1950, SILENT);
+      expect(engine.runTurn).not.toHaveBeenCalled();
+      speak(50, SILENT);
+      expect(engine.runTurn).toHaveBeenCalledTimes(1);
+    });
+
     it('endpoints after speech and a pause, with the mic stopped until the turn ends', async () => {
       const {enter, engine, turns} = renderVoiceMode();
       await enter();

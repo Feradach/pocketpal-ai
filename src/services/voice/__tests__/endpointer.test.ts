@@ -43,6 +43,16 @@ describe('Endpointer', () => {
     expect(results[results.length - 1]).toBe('endpoint');
   });
 
+  it('allows a manual tap during a long delay and still caps the segment', () => {
+    const endpointer = new Endpointer();
+    pushFor(endpointer, voiced, 24_000);
+    expect(endpointer.tap()).toBe(true);
+    for (let ms = 50; ms < 1000; ms += CHUNK_MS) {
+      expect(endpointer.push(silent(), 5000)).toBe('none');
+    }
+    expect(endpointer.push(silent(), 5000)).toBe('endpoint');
+  });
+
   it('does not endpoint on a pause after less than the minimum speech', () => {
     const endpointer = new Endpointer();
     pushFor(endpointer, voiced, 150);
