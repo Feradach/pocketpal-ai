@@ -23,7 +23,13 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           img='system-images;android-35;google_apis;x86_64'
           sdkmanager "$img" "emulator" >/dev/null
-          echo no | avdmanager create avd -n smoke -k "$img"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n smoke -k "$img" -d pixel_6
+          avdmanager list avd
+          ini=$(find "$HOME" -name smoke.ini -print -quit)
+          export ANDROID_AVD_HOME="$(dirname "$ini")"
+          emulator -list-avds
           emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
           pid=$!
           until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
