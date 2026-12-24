@@ -1,0 +1,49 @@
+name: Test APK startup
+on:
+  push:
+    branches: [agent/voice-apk-startup]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51459898995
+          name: PocketPal-Test
+      - name: Boot Android and test the delivered APK
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          img='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$img" "emulator" >/dev/null
+          echo no | avdmanager create avd -n smoke -k "$img"
+          emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          pid=$!
+          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            kill -0 "$pid" || { tail -60 emulator.log; exit 1; }
+            sleep 3
+          done
+          adb shell input keyevent 82
+          adb install PocketPal-Test.apk
+          adb logcat -c
+          app=com.pocketpalai.voicetest
+          adb shell am start -W -n "$app/com.pocketpal.MainActivity"
+          sleep 20
+          adb logcat -d -b crash
+          adb logcat -d -s ReactNativeJS AndroidRuntime | tail -100
+          adb shell dumpsys activity activities | grep -i topResumedActivity || true
+          adb exec-out screencap -p > launch.png
+          adb shell pidof "$app"
+          adb shell dumpsys activity activities | grep -i topResumedActivity | grep -F "$app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch
+          path: launch.png
