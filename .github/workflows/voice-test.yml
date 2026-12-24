@@ -1,7 +1,7 @@
 name: PocketPal Test
 on:
   push:
-    branches: [agent/end-of-speech-delay]
+    branches: [agent/end-of-speech-delay, agent/voice-apk-startup]
 permissions:
   contents: read
 env:
@@ -33,6 +33,23 @@ jobs:
       - name: Configure side-by-side offline release
         run: |
           echo "ORG_GRADLE_PROJECT_rnllamaVariants=$(node scripts/verify-android-payload.js --print-variants)" >> "$GITHUB_ENV"
+          # App Check initializes at launch even when cloud submissions are disabled.
+          # Match the upstream E2E workflow with a non-production Firebase client.
+          cat > android/app/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "dummy-project-for-ci"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:000000000000:android:1111111111111111",
+                "android_client_info": {"package_name": "com.pocketpalai.voicetest"}
+              },
+              "api_key": [{"current_key": "dummy-api-key-for-ci-builds"}]
+            }]
+          }
+          EOF
           sed -i 's/>PocketPal</>PocketPal Test</' android/app/src/main/res/values/strings.xml
           sed -i 's/android:scheme="pocketpal"/android:scheme="pocketpaltest"/' android/app/src/main/AndroidManifest.xml
           printf '%s\n' APP_URL=pocketpaltest://app ENABLE_PALSHUB_INTEGRATION=false ENABLE_AUTHENTICATION=false ENABLE_OFFLINE_MODE=true > .env
@@ -82,3 +99,54 @@ jobs:
         if: always()
       - run: yarn test --maxWorkers=2 --silent
         if: always()
+  launch:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PocketPal-Test
+      - name: Boot Android and test the delivered APK
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          img='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$img" "emulator" >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n smoke -k "$img" -d pixel_6
+          avdmanager list avd
+          ini=$(find "$HOME" -name smoke.ini -print -quit)
+          export ANDROID_AVD_HOME="$(dirname "$ini")"
+          emulator -list-avds
+          emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          pid=$!
+          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            kill -0 "$pid" || { tail -60 emulator.log; exit 1; }
+            sleep 3
+          done
+          adb shell input keyevent 82
+          adb install PocketPal-Test.apk
+          adb logcat -c
+          app=com.pocketpalai.voicetest
+          adb shell am start -W -n "$app/com.pocketpal.MainActivity"
+          sleep 20
+          adb exec-out screencap -p > first-launch.png
+          adb shell am force-stop "$app"
+          adb shell am start -W -n "$app/com.pocketpal.MainActivity"
+          sleep 15
+          adb logcat -d -b crash
+          adb logcat -d -s ReactNativeJS AndroidRuntime | tail -100
+          adb shell dumpsys activity activities | grep -i topResumedActivity || true
+          adb exec-out screencap -p > launch.png
+          if adb logcat -b crash -d | grep -F "$app"; then exit 1; fi
+          adb shell pidof "$app"
+          adb shell dumpsys activity activities | grep -i topResumedActivity | grep -F "$app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch
+          path: '*launch.png'
